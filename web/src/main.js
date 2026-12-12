@@ -1,7 +1,10 @@
 import { createRenderer } from './ascii.js'
 import { exportMp4, exportGif, canEncodeMp4 } from './export.js'
+import { terminalMenu } from './menu.js'
 
 const $ = (id) => document.getElementById(id)
+
+for (const id of ['charset', 'mp4-fps', 'gif-fps', 'gif-size']) terminalMenu($(id))
 const video = $('video')
 const preview = $('preview')
 const previewCtx = preview.getContext('2d')
