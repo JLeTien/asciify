@@ -9,6 +9,7 @@ const previewCtx = preview.getContext('2d')
 let renderer
 let fileName = 'video'
 let playing = true
+let format = 'mp4'
 let rendering = null           // AbortController while an export runs
 let resultUrl
 
@@ -21,7 +22,7 @@ function settings() {
         lift: Number($('lift').value),
         glow: Number($('glow').value),
         chars: charset === 'custom' ? $('custom').value || ' @' : charset,
-        split: $('split').checked,
+        split: $('split').getAttribute('aria-pressed') === 'true',
     }
 }
 
@@ -32,57 +33,62 @@ function rebuild() {
     if (video.paused) drawPreview()
 }
 
-for (const id of ['columns', 'lift', 'glow', 'charset', 'custom', 'split']) {
-    $(id).addEventListener('input', rebuild)
-}
+for (const id of ['columns', 'lift', 'glow', 'charset', 'custom']) $(id).addEventListener('input', rebuild)
 
-for (const radio of document.querySelectorAll('input[name="format"]')) {
-    radio.addEventListener('change', () => {
-        const gif = radio.value === 'gif' && radio.checked
-        $('gif-fields').hidden = !gif
-        $('mp4-fps-field').hidden = gif
+$('split').addEventListener('click', () => {
+    const on = $('split').getAttribute('aria-pressed') !== 'true'
+    $('split').setAttribute('aria-pressed', String(on))
+    $('split').textContent = on ? '[x] on' : '[ ] off'
+    rebuild()
+})
+
+for (const button of document.querySelectorAll('[data-format]')) {
+    button.addEventListener('click', () => {
+        format = button.dataset.format
+        for (const b of document.querySelectorAll('[data-format]')) b.setAttribute('aria-checked', String(b === button))
+        $('mp4-fps-field').hidden = format !== 'mp4'
+        $('gif-fps-field').hidden = format !== 'gif'
+        $('gif-size-field').hidden = format !== 'gif'
     })
 }
 
 // ---- loading a video --------------------------------------------------------------------
 
 function load(src, name) {
+    if (rendering) return
     fileName = name.replace(/\.[^.]+$/, '') || 'video'
     clearResult()
+    $('meta').textContent = `loading ${name}…`
     video.src = src
     video.load()
     video.addEventListener('loadeddata', () => {
-        $('intro').hidden = true
-        $('workspace').hidden = false
         $('meta').textContent = `${name} · ${video.videoWidth}×${video.videoHeight} · ${video.duration.toFixed(1)}s`
         rebuild()
         play()
     }, { once: true })
-    video.addEventListener('error', () => showError('That file couldn’t be read as a video. Try an MP4, MOV or WebM.'), { once: true })
+    video.addEventListener('error', () => showError('that file couldn’t be read as a video. try an mp4, mov or webm.'), { once: true })
 }
 
 function loadFile(file) {
     if (!file) return
-    if (!file.type.startsWith('video/')) return showError('Please choose a video file.')
+    if (!file.type.startsWith('video/')) return showError('please choose a video file.')
     load(URL.createObjectURL(file), file.name)
 }
 
+$('open').addEventListener('click', () => $('file').click())
 $('file').addEventListener('change', (e) => loadFile(e.target.files[0]))
 $('example').addEventListener('click', () => load('/example.mp4', 'jellyfish.mp4'))
-$('change').addEventListener('click', () => {
-    if (rendering) return
-    video.pause()
-    $('workspace').hidden = true
-    $('intro').hidden = false
-    $('file').value = ''
-})
 
-const dropzone = $('dropzone')
-dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('is-over') })
-dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-over'))
-dropzone.addEventListener('drop', (e) => {
+// drop a video anywhere on the window
+const win = $('window')
+let dragDepth = 0
+win.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; win.classList.add('is-over') })
+win.addEventListener('dragover', (e) => e.preventDefault())
+win.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; win.classList.remove('is-over') } })
+win.addEventListener('drop', (e) => {
     e.preventDefault()
-    dropzone.classList.remove('is-over')
+    dragDepth = 0
+    win.classList.remove('is-over')
     loadFile(e.dataTransfer.files[0])
 })
 
@@ -107,7 +113,7 @@ requestAnimationFrame(loop)
 function play() {
     playing = true
     video.play().catch(() => {})
-    $('play').textContent = 'Pause'
+    $('play').textContent = 'asciify pause'
 }
 
 $('play').addEventListener('click', () => {
@@ -115,14 +121,14 @@ $('play').addEventListener('click', () => {
     if (playing) {
         playing = false
         video.pause()
-        $('play').textContent = 'Play'
+        $('play').textContent = 'asciify play'
     } else play()
 })
 
 // ---- rendering and downloads ------------------------------------------------------------
 
 function showError(message) {
-    $('error').textContent = message
+    $('error').textContent = message ? `error: ${message}` : ''
     $('error').hidden = !message
 }
 
@@ -135,17 +141,17 @@ function clearResult() {
 }
 
 function setProgress(fraction) {
-    const percent = Math.round(fraction * 100)
-    $('progress-fill').style.width = `${percent}%`
-    $('progress-text').textContent = `Rendering… ${percent}%`
+    const width = 20
+    const filled = Math.round(fraction * width)
+    $('progress-bar').textContent = `[${'#'.repeat(filled)}${'·'.repeat(width - filled)}]`
+    $('progress-text').textContent = `${Math.round(fraction * 100)}%`
 }
 
 const formatSize = (bytes) => (bytes > 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.round(bytes / 1e3)} KB`)
 
 $('render').addEventListener('click', async () => {
-    if (rendering) return
-    const format = document.querySelector('input[name="format"]:checked').value
-    if (format === 'mp4' && !canEncodeMp4()) return showError('This browser can’t encode MP4. Try Chrome, Edge or Safari, or export a GIF.')
+    if (rendering || !video.videoWidth) return
+    if (format === 'mp4' && !canEncodeMp4()) return showError('this browser can’t encode mp4. try chrome, edge or safari, or export a gif.')
 
     clearResult()
     rendering = new AbortController()
@@ -166,14 +172,15 @@ $('render').addEventListener('click', async () => {
         if (format === 'mp4') Object.assign(media, { controls: true, loop: true, muted: true, autoplay: true, playsInline: true })
         else media.alt = 'Rendered ASCII GIF'
         $('result-media').replaceChildren(media)
-        const download = $('download')
-        download.href = resultUrl
-        download.download = `asciify_${fileName}.${format}`
-        download.textContent = `Download ${format.toUpperCase()}`
-        $('result-meta').textContent = formatSize(blob.size)
+        const name = `asciify_${fileName}.${format}`
+        $('download').href = resultUrl
+        $('download').download = name
+        $('download').textContent = `download ${name}`
+        $('result-name').textContent = name
+        $('result-meta').textContent = `(${formatSize(blob.size)})`
         $('result').hidden = false
     } catch (error) {
-        if (error.name !== 'AbortError') showError(error.message || 'Something went wrong while rendering.')
+        if (error.name !== 'AbortError') showError(error.message || 'something went wrong while rendering.')
     } finally {
         rendering = null
         $('render').disabled = false
@@ -184,3 +191,6 @@ $('render').addEventListener('click', async () => {
 })
 
 $('cancel').addEventListener('click', () => rendering?.abort())
+
+// open on the example so there is always something to see
+load('/example.mp4', 'jellyfish.mp4')
