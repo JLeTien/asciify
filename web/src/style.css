@@ -1,8 +1,6 @@
-/* A terminal window on a light page: black, monospace, quiet greys and one green for whatever is active. */
+/* A terminal window over a dim ASCII version of the video: black, monospace, quiet greys and one green for whatever is active. */
 
 :root {
-    --page: #e4e4e4;
-    --window: #000;
     --text: #ececec;
     --dim: #6f6f6f;
     --faint: #3a3a3a;
@@ -14,11 +12,12 @@
 
 * { box-sizing: border-box; }
 
+html { background: #000; }
+
 body {
     margin: 0;
     min-height: 100vh;
-    padding: clamp(16px, 4vw, 56px) clamp(12px, 4vw, 56px) 24px;
-    background: var(--page);
+    padding: clamp(24px, 6vw, 88px) clamp(16px, 6vw, 96px) 28px;
     color: var(--text);
     font: 15px/1.6 var(--mono);
     -webkit-font-smoothing: antialiased;
@@ -26,6 +25,17 @@ body {
 
 button, input, select { font: inherit; color: inherit; }
 a { color: inherit; }
+
+/* ---- the ASCII backdrop ---- */
+
+.backdrop {
+    position: fixed; inset: 0; z-index: -2; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0.55; pointer-events: none;
+}
+.vignette {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.1) 30%, rgb(0 0 0 / 0.5) 100%);
+}
 
 /* ---- the window ---- */
 
@@ -35,11 +45,13 @@ a { color: inherit; }
     margin: 0 auto;
     padding: 18px clamp(16px, 2.4vw, 28px) clamp(20px, 3vw, 36px);
     border-radius: 18px;
-    background: var(--window);
-    box-shadow: 0 30px 80px -30px rgb(0 0 0 / 0.45);
+    background: rgb(0 0 0 / 0.82);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 40px 120px -20px rgb(0 0 0 / 0.9);
     transition: box-shadow 0.2s;
 }
-.window.is-over { box-shadow: 0 0 0 3px var(--green), 0 30px 80px -30px rgb(0 0 0 / 0.45); }
+.window.is-over { box-shadow: 0 0 0 3px var(--green), 0 40px 120px -20px rgb(0 0 0 / 0.9); }
 
 .titlebar { display: flex; gap: 8px; }
 .titlebar span { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
@@ -156,9 +168,9 @@ input[type="text"] { width: 100%; cursor: text; }
 
 .colophon {
     display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
-    max-width: 1320px; margin: 18px auto 0; padding: 0 6px; color: #6b6b6b; font-size: 13px;
+    max-width: 1320px; margin: 18px auto 0; padding: 0 6px; color: #8a8a8a; font-size: 13px;
 }
 .colophon a { text-underline-offset: 3px; }
-.colophon a:hover { color: #111; }
+.colophon a:hover { color: var(--text); }
 
 [hidden] { display: none !important; }

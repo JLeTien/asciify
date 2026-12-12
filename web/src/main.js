@@ -5,8 +5,14 @@ const $ = (id) => document.getElementById(id)
 const video = $('video')
 const preview = $('preview')
 const previewCtx = preview.getContext('2d')
+const backdrop = $('backdrop')
+const backdropCtx = backdrop.getContext('2d')
+const cropped = document.createElement('canvas')
+const croppedCtx = cropped.getContext('2d')
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)')
 
 let renderer
+let backdropRenderer
 let fileName = 'video'
 let playing = true
 let format = 'mp4'
@@ -28,6 +34,7 @@ function settings() {
 
 function rebuild() {
     renderer = createRenderer(settings())
+    rebuildBackdrop()
     for (const id of ['columns', 'lift', 'glow']) $(`${id}-out`).textContent = $(id).value
     $('custom-field').hidden = $('charset').value !== 'custom'
     if (video.paused) drawPreview()
@@ -92,6 +99,39 @@ win.addEventListener('drop', (e) => {
     loadFile(e.dataTransfer.files[0])
 })
 
+// ---- ASCII backdrop ---------------------------------------------------------------------
+
+// The page behind the window is the same video as ASCII, cropped to fill the screen, using the
+// current look but sized to the viewport (about one character per 10px).
+function rebuildBackdrop() {
+    const look = settings()
+    backdropRenderer = createRenderer({ ...look, split: false, columns: Math.ceil(innerWidth / 10) })
+    drawBackdrop()
+}
+
+function drawBackdrop() {
+    if (!backdropRenderer || !video.videoWidth) return
+    // crop the video like `object-fit: cover` to the viewport's shape before converting it
+    const aspect = innerWidth / innerHeight
+    cropped.width = 480
+    cropped.height = Math.round(480 / aspect)
+    const scale = Math.max(cropped.width / video.videoWidth, cropped.height / video.videoHeight)
+    const sw = cropped.width / scale, sh = cropped.height / scale
+    croppedCtx.drawImage(video, (video.videoWidth - sw) / 2, (video.videoHeight - sh) / 2, sw, sh, 0, 0, cropped.width, cropped.height)
+    const frame = backdropRenderer.render(cropped, cropped.width, cropped.height)
+    if (backdrop.width !== frame.width || backdrop.height !== frame.height) {
+        backdrop.width = frame.width
+        backdrop.height = frame.height
+    }
+    backdropCtx.drawImage(frame, 0, 0)
+}
+
+let resizeTimer
+addEventListener('resize', () => {
+    clearTimeout(resizeTimer)
+    resizeTimer = setTimeout(rebuildBackdrop, 150)
+})
+
 // ---- live preview -----------------------------------------------------------------------
 
 function drawPreview() {
@@ -104,8 +144,13 @@ function drawPreview() {
     previewCtx.drawImage(frame, 0, 0)
 }
 
+let tick = 0
 function loop() {
-    if (playing && !rendering) drawPreview()
+    if (playing && !rendering) {
+        drawPreview()
+        // the backdrop updates every other frame, or not at all for reduced motion
+        if (!reduceMotion.matches && tick++ % 2 === 0) drawBackdrop()
+    }
     requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
