@@ -12,6 +12,19 @@ A lightweight Python script that converts your videos into coloured ASCII art an
 - **MP4 Output** — Exports an H.264 MP4 that plays in browsers
 - **Fast** — Draws each frame directly, with no temporary files or HTML rendering
 
+## Web App
+
+The `web/` folder is a browser version: drop in a video, tune the look with a live preview, then download it as an **MP4** or **GIF**. Everything runs in your browser, so videos are never uploaded.
+
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # static site in web/dist
+```
+
+To deploy it on Vercel, import this repository and set the project's **Root Directory** to `web`; Vercel detects Vite and builds it automatically. MP4 export uses the browser's built-in video encoder (WebCodecs), available in current Chrome, Edge, Safari and Firefox; GIF export works everywhere.
+
 ## Requirements
 
 - Python 3.8+
